@@ -1,27 +1,28 @@
+using Domain.Amenities;
 using Domain.Apartments;
 
 namespace Tests.Data.Apartments;
 
 public static class ApartmentsTestData
 {
-    public static Apartment FirstTestApartment() => Apartment.New(
+    public static Apartment FirstTestApartment(AmenityId amenityId) => Apartment.New(
         ApartmentId.New(),
-        "First test apartment",
-        55.5m,
-        2,
-        100_000m);
+        "Two-room apartment on Khreshchatyk",
+        "Bright two-room apartment in the city centre with a renovated kitchen.",
+        ApartmentAttributes.New(5, 9, 2015),
+        [amenityId]);
 
-    public static Apartment SecondTestApartment() => Apartment.New(
+    public static Apartment SecondTestApartment(AmenityId amenityId) => Apartment.New(
         ApartmentId.New(),
-        "Second test apartment",
-        80m,
-        3,
-        200_000m);
+        "Three-room apartment near the park",
+        "Spacious three-room apartment with a park view and a large balcony.",
+        ApartmentAttributes.New(3, 16, 2008),
+        [amenityId]);
 
-    public static Apartment ThirdTestApartment() => Apartment.New(
+    public static Apartment ThirdTestApartment(AmenityId amenityId) => Apartment.New(
         ApartmentId.New(),
-        "Third test apartment",
-        120m,
-        4,
-        300_000m);
+        "Studio apartment in a new building",
+        "Compact studio apartment in a freshly built residential complex.",
+        ApartmentAttributes.New(12, 24, 2023),
+        [amenityId]);
 }
