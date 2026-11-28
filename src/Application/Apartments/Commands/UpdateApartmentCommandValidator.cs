@@ -6,18 +6,23 @@ public class UpdateApartmentCommandValidator : AbstractValidator<UpdateApartment
 {
     public UpdateApartmentCommandValidator()
     {
-        RuleFor(x => x.Address)
+        RuleFor(x => x.ApartmentId)
+            .NotEmpty();
+
+        RuleFor(x => x.Title)
+            .NotEmpty()
+            .MinimumLength(3)
+            .MaximumLength(255);
+
+        RuleFor(x => x.Description)
             .NotEmpty()
             .MinimumLength(3)
             .MaximumLength(500);
 
-        RuleFor(x => x.Area)
-            .InclusiveBetween(1m, 100_000m);
+        RuleFor(x => x.AmenityIds)
+            .NotEmpty();
 
-        RuleFor(x => x.RoomsCount)
-            .InclusiveBetween(1, 100);
-
-        RuleFor(x => x.Price)
-            .InclusiveBetween(0m, 100_000_000m);
+        RuleForEach(x => x.AmenityIds)
+            .NotEmpty();
     }
 }

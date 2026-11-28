@@ -2,30 +2,49 @@ using Domain.Apartments;
 
 namespace Api.Dtos;
 
-public record ApartmentDto(Guid Id, string Address, decimal Area, int RoomsCount, decimal Price, bool IsSold, DateTime CreatedAt)
+public record ApartmentAmenityDto(Guid Id, string Name)
+{
+    public static ApartmentAmenityDto FromDomainModel(ApartmentAmenity link)
+        => new(link.AmenityId.Value, link.Amenity is null ? string.Empty : link.Amenity.Name);
+}
+
+public record ApartmentAttributesDto(int? Floor = null, int? TotalFloors = null, int? YearBuilt = null)
+{
+    public static ApartmentAttributesDto FromDomainModel(ApartmentAttributes attributes)
+        => new(attributes.Floor, attributes.TotalFloors, attributes.YearBuilt);
+
+    public ApartmentAttributes ToDomainModel()
+        => ApartmentAttributes.New(Floor, TotalFloors, YearBuilt);
+}
+
+public record ApartmentDto(
+    Guid Id,
+    string Title,
+    string Description,
+    DateTime CreatedAt,
+    DateTime? UpdatedAt,
+    ApartmentAttributesDto Attributes,
+    IReadOnlyList<ApartmentAmenityDto> Amenities)
 {
     public static ApartmentDto FromDomainModel(Apartment apartment)
-        => new(apartment.Id.Value, apartment.Address, apartment.Area, apartment.RoomsCount, apartment.Price, apartment.IsSold, apartment.CreatedAt);
+        => new(
+            apartment.Id.Value,
+            apartment.Title,
+            apartment.Description,
+            apartment.CreatedAt,
+            apartment.UpdatedAt,
+            ApartmentAttributesDto.FromDomainModel(apartment.Attributes),
+            apartment.Amenities.Select(ApartmentAmenityDto.FromDomainModel).ToList());
 }
 
 public record CreateApartmentDto(
-    string Address,
-    decimal Area,
-    int RoomsCount,
-    decimal Price,
-    bool IsSold = false);
+    string Title,
+    string Description,
+    IReadOnlyList<Guid> AmenityIds,
+    ApartmentAttributesDto? Attributes = null);
 
 public record UpdateApartmentDto(
-    string Address,
-    decimal Area,
-    int RoomsCount,
-    decimal Price,
-    bool IsSold = false);
-
-public record SearchApartmentDto(
-    string? Address = null,
-    decimal? Area = null,
-    int? RoomsCount = null,
-    decimal? Price = null,
-    bool? IsSold = null,
-    DateTime? CreatedAt = null);
+    string Title,
+    string Description,
+    IReadOnlyList<Guid> AmenityIds,
+    ApartmentAttributesDto? Attributes = null);

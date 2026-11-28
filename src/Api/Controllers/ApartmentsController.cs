@@ -18,22 +18,6 @@ public class ApartmentsController(
     public async Task<ActionResult<IReadOnlyList<ApartmentDto>>> GetApartments(CancellationToken cancellationToken)
     {
         var apartments = await apartmentQueries.GetAll(cancellationToken);
-        return apartments.Select(ApartmentDto.FromDomainModel).ToList();
-    }
-
-    [HttpPost("filter")]
-    public async Task<ActionResult<IReadOnlyList<ApartmentDto>>> FilterApartments(
-        [FromBody] SearchApartmentDto request,
-        CancellationToken cancellationToken)
-    {
-        var apartments = await apartmentQueries.Filter(
-            request.Address,
-            request.Area,
-            request.RoomsCount,
-            request.Price,
-            request.IsSold,
-            request.CreatedAt,
-            cancellationToken);
 
         return apartments.Select(ApartmentDto.FromDomainModel).ToList();
     }
@@ -55,11 +39,10 @@ public class ApartmentsController(
     {
         var input = new CreateApartmentCommand
         {
-            Address = request.Address,
-            Area = request.Area,
-            RoomsCount = request.RoomsCount,
-            Price = request.Price,
-            IsSold = request.IsSold
+            Title = request.Title,
+            Description = request.Description,
+            AmenityIds = request.AmenityIds,
+            Attributes = request.Attributes?.ToDomainModel()
         };
 
         var result = await sender.Send(input, cancellationToken);
@@ -81,11 +64,10 @@ public class ApartmentsController(
         var input = new UpdateApartmentCommand
         {
             ApartmentId = id,
-            Address = request.Address,
-            Area = request.Area,
-            RoomsCount = request.RoomsCount,
-            Price = request.Price,
-            IsSold = request.IsSold
+            Title = request.Title,
+            Description = request.Description,
+            AmenityIds = request.AmenityIds,
+            Attributes = request.Attributes?.ToDomainModel()
         };
 
         var result = await sender.Send(input, cancellationToken);
@@ -96,7 +78,7 @@ public class ApartmentsController(
     }
 
     [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> DeleteApartment(Guid id, CancellationToken cancellationToken)
+    public async Task<ActionResult> DeleteApartment(Guid id, CancellationToken cancellationToken)
     {
         var input = new DeleteApartmentCommand
         {
@@ -105,7 +87,7 @@ public class ApartmentsController(
 
         var result = await sender.Send(input, cancellationToken);
 
-        return result.Match<IActionResult>(
+        return result.Match<ActionResult>(
             _ => NoContent(),
             error => error.ToObjectResult());
     }

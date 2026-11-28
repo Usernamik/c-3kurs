@@ -1,4 +1,3 @@
-using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Domain.Apartments;
 using LanguageExt;
@@ -6,89 +5,38 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Persistence.Repositories;
 
-public class ApartmentRepository(ApplicationDbContext context) : IApartmentRepository, IApartmentQueries
+public class ApartmentRepository(ApplicationDbContext context) : IApartmentRepository
 {
-    public async Task<IReadOnlyList<Apartment>> GetAll(CancellationToken cancellationToken)
-    {
-        return await context.Apartments
-            .AsNoTracking()
-            .ToListAsync(cancellationToken);
-    }
-
-    public async Task<IReadOnlyList<Apartment>> Filter(
-        string? address,
-        decimal? area,
-        int? roomsCount,
-        decimal? price,
-        bool? isSold,
-        DateTime? createdAt,
-        CancellationToken cancellationToken)
-    {
-        var query = context.Apartments.AsNoTracking();
-
-        if (!string.IsNullOrEmpty(address))
-        {
-            var addressFilter = address.Trim().ToLower();
-            query = query.Where(x => x.Address.ToLower().Contains(addressFilter));
-        }
-
-        if (area is not null)
-        {
-            query = query.Where(x => x.Area == area);
-        }
-
-        if (roomsCount is not null)
-        {
-            query = query.Where(x => x.RoomsCount == roomsCount);
-        }
-
-        if (price is not null)
-        {
-            query = query.Where(x => x.Price == price);
-        }
-
-        if (isSold is not null)
-        {
-            query = query.Where(x => x.IsSold == isSold);
-        }
-
-        if (createdAt is not null)
-        {
-            var start = DateTime.SpecifyKind(createdAt.Value.Date, DateTimeKind.Utc);
-            var end = start.AddDays(1);
-            query = query.Where(x => x.CreatedAt >= start && x.CreatedAt < end);
-        }
-
-        return await query.ToListAsync(cancellationToken);
-    }
-
     public async Task<Option<Apartment>> GetById(ApartmentId id, CancellationToken cancellationToken)
     {
-        var entity = await context.Apartments
+        var entity = await IncludeAmenities(context.Apartments)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
-        return entity ?? Option<Apartment>.None;
+        return entity is not null ? entity : Option<Apartment>.None;
     }
 
-    public async Task<Option<Apartment>> GetByAddress(string address, CancellationToken cancellationToken)
+    public async Task<Option<Apartment>> GetByTitle(string title, CancellationToken cancellationToken)
     {
         var entity = await context.Apartments
-            .FirstOrDefaultAsync(x => x.Address == address, cancellationToken);
+            .FirstOrDefaultAsync(x => x.Title == title, cancellationToken);
 
-        return entity ?? Option<Apartment>.None;
+        return entity is not null ? entity : Option<Apartment>.None;
     }
 
     public async Task<Apartment> Add(Apartment apartment, CancellationToken cancellationToken)
     {
         await context.Apartments.AddAsync(apartment, cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
+        await LoadAmenitiesAsync(apartment, cancellationToken);
+
         return apartment;
     }
 
     public async Task<Apartment> Update(Apartment apartment, CancellationToken cancellationToken)
     {
-        context.Apartments.Update(apartment);
         await context.SaveChangesAsync(cancellationToken);
+        await LoadAmenitiesAsync(apartment, cancellationToken);
+
         return apartment;
     }
 
@@ -97,4 +45,16 @@ public class ApartmentRepository(ApplicationDbContext context) : IApartmentRepos
         context.Apartments.Remove(apartment);
         await context.SaveChangesAsync(cancellationToken);
     }
+
+    private static IQueryable<Apartment> IncludeAmenities(IQueryable<Apartment> query) =>
+        query
+            .Include(x => x.Amenities)
+            .ThenInclude(link => link.Amenity);
+
+    private async Task LoadAmenitiesAsync(Apartment apartment, CancellationToken cancellationToken) =>
+        await context.Entry(apartment)
+            .Collection(x => x.Amenities)
+            .Query()
+            .Include(link => link.Amenity)
+            .LoadAsync(cancellationToken);
 }

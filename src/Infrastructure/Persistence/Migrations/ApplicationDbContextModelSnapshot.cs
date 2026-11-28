@@ -22,50 +22,174 @@ namespace Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Domain.Apartments.Apartment", b =>
+            modelBuilder.Entity("Domain.Amenities.Amenity", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<string>("Address")
-                        .IsRequired()
-                        .HasColumnType("varchar(500)")
-                        .HasColumnName("address");
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
 
-                    b.Property<decimal>("Area")
-                        .HasColumnType("numeric(18,2)")
-                        .HasColumnName("area");
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_amenities");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_amenities_name");
+
+                    b.ToTable("amenities", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Apartments.Apartment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
 
                     b.Property<DateTime>("CreatedAt")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at")
-                        .HasDefaultValueSql("timezone('utc', now())");
+                        .HasColumnName("created_at");
 
-                    b.Property<bool>("IsSold")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_sold");
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("description");
 
-                    b.Property<decimal>("Price")
-                        .HasColumnType("numeric(18,2)")
-                        .HasColumnName("price");
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("title");
 
-                    b.Property<int>("RoomsCount")
-                        .HasColumnType("integer")
-                        .HasColumnName("rooms_count");
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
 
                     b.HasKey("Id")
                         .HasName("pk_apartments");
 
-                    b.HasIndex("Address")
+                    b.HasIndex("Title")
                         .IsUnique()
-                        .HasDatabaseName("ix_apartments_address");
+                        .HasDatabaseName("ix_apartments_title");
 
                     b.ToTable("apartments", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Apartments.ApartmentAmenity", b =>
+                {
+                    b.Property<Guid>("ApartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("apartment_id");
+
+                    b.Property<Guid>("AmenityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("amenity_id");
+
+                    b.HasKey("ApartmentId", "AmenityId")
+                        .HasName("pk_apartment_amenity");
+
+                    b.HasIndex("AmenityId")
+                        .HasDatabaseName("ix_apartment_amenity_amenity_id");
+
+                    b.ToTable("apartment_amenity", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Apartments.ApartmentImage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ApartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("apartment_id");
+
+                    b.Property<string>("OriginalName")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("original_name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_apartment_images");
+
+                    b.HasIndex("ApartmentId")
+                        .HasDatabaseName("ix_apartment_images_apartment_id");
+
+                    b.ToTable("apartment_images", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Apartments.Apartment", b =>
+                {
+                    b.OwnsOne("Domain.Apartments.ApartmentAttributes", "Attributes", b1 =>
+                        {
+                            b1.Property<Guid>("ApartmentId");
+
+                            b1.Property<int?>("Floor");
+
+                            b1.Property<int?>("TotalFloors");
+
+                            b1.Property<int?>("YearBuilt");
+
+                            b1.HasKey("ApartmentId");
+
+                            b1.ToTable("apartments");
+
+                            b1
+                                .ToJson("attributes")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ApartmentId")
+                                .HasConstraintName("fk_apartments_apartments_id");
+                        });
+
+                    b.Navigation("Attributes")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Domain.Apartments.ApartmentAmenity", b =>
+                {
+                    b.HasOne("Domain.Amenities.Amenity", "Amenity")
+                        .WithMany()
+                        .HasForeignKey("AmenityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_apartment_amenity_amenities_amenity_id");
+
+                    b.HasOne("Domain.Apartments.Apartment", "Apartment")
+                        .WithMany("Amenities")
+                        .HasForeignKey("ApartmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_apartment_amenity_apartments_apartment_id");
+
+                    b.Navigation("Amenity");
+
+                    b.Navigation("Apartment");
+                });
+
+            modelBuilder.Entity("Domain.Apartments.ApartmentImage", b =>
+                {
+                    b.HasOne("Domain.Apartments.Apartment", null)
+                        .WithMany("Images")
+                        .HasForeignKey("ApartmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_apartment_images_apartments_apartment_id");
+                });
+
+            modelBuilder.Entity("Domain.Apartments.Apartment", b =>
+                {
+                    b.Navigation("Amenities");
+
+                    b.Navigation("Images");
+                });
 #pragma warning restore 612, 618
         }
     }

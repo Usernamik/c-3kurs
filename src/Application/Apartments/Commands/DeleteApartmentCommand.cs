@@ -19,10 +19,9 @@ public class DeleteApartmentCommandHandler(IApartmentRepository apartmentReposit
         CancellationToken cancellationToken)
     {
         var apartmentId = new ApartmentId(request.ApartmentId);
-        var apartment = await apartmentRepository.GetById(apartmentId, cancellationToken);
 
-        return await apartment.MatchAsync(
-            current => DeleteEntity(current, cancellationToken),
+        return await apartmentRepository.GetById(apartmentId, cancellationToken).MatchAsync(
+            apartment => DeleteEntity(apartment, cancellationToken),
             () => new ApartmentNotFoundException(apartmentId));
     }
 
@@ -33,6 +32,7 @@ public class DeleteApartmentCommandHandler(IApartmentRepository apartmentReposit
         try
         {
             await apartmentRepository.Delete(apartment, cancellationToken);
+
             return apartment;
         }
         catch (Exception exception)

@@ -1,4 +1,3 @@
-using Application;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
@@ -39,6 +38,12 @@ public static class ConfigurePersistenceServices
     {
         services.AddScoped<ApartmentRepository>();
         services.AddScoped<IApartmentRepository>(provider => provider.GetRequiredService<ApartmentRepository>());
-        services.AddScoped<IApartmentQueries>(provider => provider.GetRequiredService<ApartmentRepository>());
+        services.AddScoped<ApartmentQueries>();
+        services.AddScoped<IApartmentQueries>(provider => provider.GetRequiredService<ApartmentQueries>());
+        services.AddScoped<AmenityRepository>();
+        services.AddScoped<IAmenityRepository>(provider => provider.GetRequiredService<AmenityRepository>());
+        services.AddScoped<AmenityQueries>();
+        services.AddScoped<IAmenityQueries>(provider => provider.GetRequiredService<AmenityQueries>());
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
     }
 }
