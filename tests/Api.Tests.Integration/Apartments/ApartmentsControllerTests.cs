@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Api.Dtos;
 using Domain.Amenities;
@@ -19,12 +20,14 @@ public class ApartmentsControllerTests : BaseIntegrationTest, IAsyncLifetime
     private readonly Amenity _firstAmenity;
     private readonly Amenity _secondAmenity;
     private readonly Apartment _testApartment;
+    private readonly ApartmentImage _testImage;
 
     public ApartmentsControllerTests(IntegrationTestWebFactory factory) : base(factory)
     {
         _firstAmenity = AmenitiesTestData.FirstTestAmenity();
         _secondAmenity = AmenitiesTestData.SecondTestAmenity();
         _testApartment = ApartmentsTestData.FirstTestApartment(_firstAmenity.Id);
+        _testImage = ApartmentImage.New(ApartmentImageId.New(), "photo.png", _testApartment.Id);
     }
 
     [Fact]
@@ -80,6 +83,22 @@ public class ApartmentsControllerTests : BaseIntegrationTest, IAsyncLifetime
         dbApartment.Attributes.TotalFloors.Should().Be(10);
         dbApartment.Attributes.YearBuilt.Should().Be(2021);
         dbApartment.Amenities.Should().ContainSingle(link => link.AmenityId == _secondAmenity.Id);
+
+        Factory.EmailSendingService.SentApartments.Should().ContainSingle(
+            apartment => apartment.Id == new ApartmentId(responseDto.Id));
+    }
+
+    [Fact]
+    public async Task ShouldNotGetApartmentBecauseIdIsEmpty()
+    {
+        // Arrange
+        var route = $"{ApartmentsRoute}/{Guid.Empty}";
+
+        // Act
+        var response = await Client.GetAsync(route);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     [Fact]
@@ -209,6 +228,58 @@ public class ApartmentsControllerTests : BaseIntegrationTest, IAsyncLifetime
     }
 
     [Fact]
+    public async Task ShouldUploadApartmentImage()
+    {
+        // Arrange
+        var route = $"{ApartmentsRoute}/{_testApartment.Id.Value}/images";
+        using var form = new MultipartFormDataContent();
+        using var fileContent = new ByteArrayContent([1, 2, 3, 4]);
+        fileContent.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        form.Add(fileContent, "file", "photo.png");
+
+        // Act
+        var response = await Client.PostAsync(route, form);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+
+        var responseDto = await response.Content.ReadFromJsonAsync<ApartmentImageDto>();
+        responseDto.Should().NotBeNull();
+        responseDto!.OriginalName.Should().Be("photo.png");
+
+        var dbImage = await Context.ApartmentImages
+            .FirstOrDefaultAsync(x => x.Id == new ApartmentImageId(responseDto.Id));
+        dbImage.Should().NotBeNull();
+        dbImage!.ApartmentId.Should().Be(_testApartment.Id);
+
+        Factory.FileStorage.Files.Should().ContainSingle(file =>
+            file.ApartmentId == _testApartment.Id.Value &&
+            file.ImageId == responseDto.Id &&
+            file.Extension == ".png");
+    }
+
+    [Fact]
+    public async Task ShouldNotUploadApartmentImageBecauseApartmentNotFound()
+    {
+        // Arrange
+        var apartmentId = Guid.NewGuid();
+        var route = $"{ApartmentsRoute}/{apartmentId}/images";
+        using var form = new MultipartFormDataContent();
+        using var fileContent = new ByteArrayContent([1, 2, 3, 4]);
+        fileContent.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        form.Add(fileContent, "file", "photo.png");
+
+        // Act
+        var response = await Client.PostAsync(route, form);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await Context.ApartmentImages.AnyAsync(x => x.ApartmentId == new ApartmentId(apartmentId)))
+            .Should().BeFalse();
+        Factory.FileStorage.Files.Should().NotContain(file => file.ApartmentId == apartmentId);
+    }
+
+    [Fact]
     public async Task ShouldDeleteApartmentAndLinks()
     {
         // Arrange
@@ -224,6 +295,7 @@ public class ApartmentsControllerTests : BaseIntegrationTest, IAsyncLifetime
             .FirstOrDefaultAsync(x => x.Id == _testApartment.Id);
         dbApartment.Should().BeNull();
         (await Context.Set<ApartmentAmenity>().CountAsync()).Should().Be(0);
+        (await Context.ApartmentImages.CountAsync()).Should().Be(0);
     }
 
     [Fact]
@@ -242,10 +314,16 @@ public class ApartmentsControllerTests : BaseIntegrationTest, IAsyncLifetime
 
     public async Task InitializeAsync()
     {
+        Factory.EmailSendingService.SentApartments.Clear();
+        Factory.FileStorage.Files.Clear();
+
         await Context.Amenities.AddRangeAsync(_firstAmenity, _secondAmenity);
         await Context.SaveChangesAsync();
 
         await Context.Apartments.AddAsync(_testApartment);
+        await Context.SaveChangesAsync();
+
+        await Context.ApartmentImages.AddAsync(_testImage);
         await Context.SaveChangesAsync();
 
         Context.ChangeTracker.Clear();
@@ -253,6 +331,9 @@ public class ApartmentsControllerTests : BaseIntegrationTest, IAsyncLifetime
 
     public async Task DisposeAsync()
     {
+        Context.ApartmentImages.RemoveRange(Context.ApartmentImages);
+        await Context.SaveChangesAsync();
+
         Context.Apartments.RemoveRange(Context.Apartments);
         await Context.SaveChangesAsync();
 

@@ -1,3 +1,4 @@
+using Application.Common.Interfaces;
 using Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -14,6 +15,9 @@ namespace Tests.Common;
 
 public class IntegrationTestWebFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    public InMemoryEmailSendingService EmailSendingService { get; } = new();
+    public InMemoryFileStorage FileStorage { get; } = new();
+
     private readonly PostgreSqlContainer _dbContainer = new PostgreSqlBuilder("postgres:latest")
         .WithDatabase("test-real-estate-db")
         .WithUsername("postgres")
@@ -23,7 +27,11 @@ public class IntegrationTestWebFactory : WebApplicationFactory<Program>, IAsyncL
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder
-            .ConfigureTestServices(services => RegisterDatabase(services))
+            .ConfigureTestServices(services =>
+            {
+                RegisterDatabase(services);
+                RegisterTestDoubles(services);
+            })
             .ConfigureAppConfiguration((_, config) =>
             {
                 config
@@ -40,6 +48,15 @@ public class IntegrationTestWebFactory : WebApplicationFactory<Program>, IAsyncL
     public new Task DisposeAsync()
     {
         return _dbContainer.DisposeAsync().AsTask();
+    }
+
+    private void RegisterTestDoubles(IServiceCollection services)
+    {
+        services.RemoveServiceByType(typeof(IEmailSendingService));
+        services.AddSingleton<IEmailSendingService>(EmailSendingService);
+
+        services.RemoveServiceByType(typeof(IFileStorage));
+        services.AddSingleton<IFileStorage>(FileStorage);
     }
 
     private void RegisterDatabase(IServiceCollection services)

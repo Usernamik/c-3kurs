@@ -37,6 +37,12 @@ public class AmenitiesController(
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<AmenityDto>> GetAmenity(Guid id, CancellationToken cancellationToken)
     {
+        if (id == Guid.Empty)
+        {
+            ModelState.AddModelError(nameof(id), "Id must not be empty.");
+            return ValidationProblem(ModelState);
+        }
+
         var amenity = await amenityQueries.GetById(new AmenityId(id), cancellationToken);
 
         return amenity.Match<ActionResult<AmenityDto>>(

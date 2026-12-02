@@ -46,6 +46,14 @@ public class Apartment
         return apartment;
     }
 
+    public ApartmentImage AddImage(ApartmentImageId id, string originalName)
+    {
+        var image = ApartmentImage.New(id, originalName, Id);
+        _images.Add(image);
+
+        return image;
+    }
+
     public void UpdateDetails(string title, string description, ApartmentAttributes attributes)
     {
         Title = title;

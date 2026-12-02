@@ -6,6 +6,9 @@
 # dotenv files
 .env
 
+# Locally uploaded files
+uploads/
+
 # User-specific files
 *.rsuser
 *.suo

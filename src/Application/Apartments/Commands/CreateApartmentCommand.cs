@@ -1,9 +1,11 @@
 using Application.Apartments.Exceptions;
+using Application.Common.Interfaces;
 using Application.Common.Interfaces.Repositories;
 using Domain.Amenities;
 using Domain.Apartments;
 using LanguageExt;
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace Application.Apartments.Commands;
 
@@ -17,7 +19,9 @@ public record CreateApartmentCommand : IRequest<Either<ApartmentException, Apart
 
 public class CreateApartmentCommandHandler(
     IApartmentRepository apartmentRepository,
-    IAmenityRepository amenityRepository)
+    IAmenityRepository amenityRepository,
+    IEmailSendingService emailSendingService,
+    ILogger<CreateApartmentCommandHandler> logger)
     : IRequestHandler<CreateApartmentCommand, Either<ApartmentException, Apartment>>
 {
     public async Task<Either<ApartmentException, Apartment>> Handle(
@@ -63,11 +67,29 @@ public class CreateApartmentCommandHandler(
                 request.Attributes ?? ApartmentAttributes.Empty(),
                 amenityIds);
 
-            return await apartmentRepository.Add(apartment, cancellationToken);
+            var created = await apartmentRepository.Add(apartment, cancellationToken);
+            await NotifyApartmentCreated(created, cancellationToken);
+
+            return created;
         }
         catch (Exception exception)
         {
             return new ApartmentUnhandledException(ApartmentId.Empty(), exception);
+        }
+    }
+
+    private async Task NotifyApartmentCreated(Apartment apartment, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await emailSendingService.SendApartmentCreatedAsync(apartment, cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(
+                exception,
+                "Failed to send a notification about the created apartment {ApartmentId}.",
+                apartment.Id.Value);
         }
     }
 }

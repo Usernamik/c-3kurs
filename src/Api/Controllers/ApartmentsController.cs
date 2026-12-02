@@ -25,6 +25,12 @@ public class ApartmentsController(
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ApartmentDto>> GetApartment(Guid id, CancellationToken cancellationToken)
     {
+        if (id == Guid.Empty)
+        {
+            ModelState.AddModelError(nameof(id), "Id must not be empty.");
+            return ValidationProblem(ModelState);
+        }
+
         var apartment = await apartmentQueries.GetById(new ApartmentId(id), cancellationToken);
 
         return apartment.Match<ActionResult<ApartmentDto>>(
@@ -74,6 +80,38 @@ public class ApartmentsController(
 
         return result.Match<ActionResult<ApartmentDto>>(
             apartment => ApartmentDto.FromDomainModel(apartment),
+            error => error.ToObjectResult());
+    }
+
+    [HttpPost("{id:guid}/images")]
+    [Consumes("multipart/form-data")]
+    public async Task<ActionResult<ApartmentImageDto>> UploadApartmentImage(
+        Guid id,
+        [FromForm] IFormFile? file,
+        CancellationToken cancellationToken)
+    {
+        if (file is null || file.Length == 0)
+        {
+            ModelState.AddModelError(nameof(file), "A non-empty file is required.");
+            return ValidationProblem(ModelState);
+        }
+
+        await using var stream = file.OpenReadStream();
+
+        var input = new UploadApartmentImageCommand
+        {
+            ApartmentId = id,
+            FileName = file.FileName,
+            Content = stream
+        };
+
+        var result = await sender.Send(input, cancellationToken);
+
+        return result.Match<ActionResult<ApartmentImageDto>>(
+            image => CreatedAtAction(
+                nameof(GetApartment),
+                new { id },
+                ApartmentImageDto.FromDomainModel(image)),
             error => error.ToObjectResult());
     }
 

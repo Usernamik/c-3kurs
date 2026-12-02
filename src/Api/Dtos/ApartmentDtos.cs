@@ -17,6 +17,12 @@ public record ApartmentAttributesDto(int? Floor = null, int? TotalFloors = null,
         => ApartmentAttributes.New(Floor, TotalFloors, YearBuilt);
 }
 
+public record ApartmentImageDto(Guid Id, string OriginalName)
+{
+    public static ApartmentImageDto FromDomainModel(ApartmentImage image)
+        => new(image.Id.Value, image.OriginalName);
+}
+
 public record ApartmentDto(
     Guid Id,
     string Title,

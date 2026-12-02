@@ -96,6 +96,19 @@ public class AmenitiesControllerTests : BaseIntegrationTest, IAsyncLifetime
     }
 
     [Fact]
+    public async Task ShouldNotGetAmenityBecauseIdIsEmpty()
+    {
+        // Arrange
+        var route = $"{AmenitiesRoute}/{Guid.Empty}";
+
+        // Act
+        var response = await Client.GetAsync(route);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task ShouldNotGetAmenityBecauseNotFound()
     {
         // Arrange
