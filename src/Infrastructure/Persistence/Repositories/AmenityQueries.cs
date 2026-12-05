@@ -7,6 +7,12 @@ namespace Infrastructure.Persistence.Repositories;
 
 public class AmenityQueries(ApplicationDbContext context) : IAmenityQueries
 {
+    public async Task<IReadOnlyList<Amenity>> GetAll(CancellationToken cancellationToken) =>
+        await context.Amenities
+            .AsNoTracking()
+            .OrderBy(x => x.Name)
+            .ToListAsync(cancellationToken);
+
     public async Task<Option<Amenity>> GetById(AmenityId id, CancellationToken cancellationToken)
     {
         var entity = await context.Amenities

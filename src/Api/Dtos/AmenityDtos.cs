@@ -9,3 +9,5 @@ public record AmenityDto(Guid Id, string Name, DateTime CreatedAt)
 }
 
 public record CreateAmenityDto(string Name);
+
+public record UpdateAmenityDto(string Name);

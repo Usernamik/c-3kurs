@@ -10,4 +10,6 @@ public class Amenity
         => (Id, Name, CreatedAt) = (id, name, createdAt);
 
     public static Amenity New(AmenityId id, string name) => new(id, name, DateTime.UtcNow);
+
+    public void UpdateName(string name) => Name = name;
 }

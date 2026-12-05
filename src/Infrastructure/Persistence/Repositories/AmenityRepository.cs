@@ -1,5 +1,6 @@
 using Application.Common.Interfaces.Repositories;
 using Domain.Amenities;
+using Domain.Apartments;
 using LanguageExt;
 using Microsoft.EntityFrameworkCore;
 
@@ -44,9 +45,28 @@ public class AmenityRepository(ApplicationDbContext context) : IAmenityRepositor
         return existingIds;
     }
 
+    public Task<bool> IsInUse(AmenityId id, CancellationToken cancellationToken) =>
+        context.Set<ApartmentAmenity>()
+            .AnyAsync(link => link.AmenityId == id, cancellationToken);
+
     public async Task<Amenity> Add(Amenity amenity, CancellationToken cancellationToken)
     {
         await context.Amenities.AddAsync(amenity, cancellationToken);
+        await context.SaveChangesAsync(cancellationToken);
+
+        return amenity;
+    }
+
+    public async Task<Amenity> Update(Amenity amenity, CancellationToken cancellationToken)
+    {
+        await context.SaveChangesAsync(cancellationToken);
+
+        return amenity;
+    }
+
+    public async Task<Amenity> Delete(Amenity amenity, CancellationToken cancellationToken)
+    {
+        context.Amenities.Remove(amenity);
         await context.SaveChangesAsync(cancellationToken);
 
         return amenity;

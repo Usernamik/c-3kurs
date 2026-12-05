@@ -10,5 +10,8 @@ public interface IAmenityRepository
     Task<IReadOnlyList<AmenityId>> GetExistingIds(
         IReadOnlyCollection<AmenityId> ids,
         CancellationToken cancellationToken);
+    Task<bool> IsInUse(AmenityId id, CancellationToken cancellationToken);
     Task<Amenity> Add(Amenity amenity, CancellationToken cancellationToken);
+    Task<Amenity> Update(Amenity amenity, CancellationToken cancellationToken);
+    Task<Amenity> Delete(Amenity amenity, CancellationToken cancellationToken);
 }

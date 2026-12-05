@@ -14,6 +14,14 @@ public class AmenitiesController(
     ISender sender,
     IAmenityQueries amenityQueries) : ControllerBase
 {
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<AmenityDto>>> GetAmenities(CancellationToken cancellationToken)
+    {
+        var amenities = await amenityQueries.GetAll(cancellationToken);
+
+        return amenities.Select(AmenityDto.FromDomainModel).ToList();
+    }
+
     [HttpPost]
     public async Task<ActionResult<AmenityDto>> CreateAmenity(
         [FromBody] CreateAmenityDto request,
@@ -48,5 +56,39 @@ public class AmenitiesController(
         return amenity.Match<ActionResult<AmenityDto>>(
             current => AmenityDto.FromDomainModel(current),
             () => NotFound());
+    }
+
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<AmenityDto>> UpdateAmenity(
+        Guid id,
+        [FromBody] UpdateAmenityDto request,
+        CancellationToken cancellationToken)
+    {
+        var input = new UpdateAmenityCommand
+        {
+            AmenityId = id,
+            Name = request.Name
+        };
+
+        var result = await sender.Send(input, cancellationToken);
+
+        return result.Match<ActionResult<AmenityDto>>(
+            amenity => AmenityDto.FromDomainModel(amenity),
+            error => error.ToObjectResult());
+    }
+
+    [HttpDelete("{id:guid}")]
+    public async Task<ActionResult> DeleteAmenity(Guid id, CancellationToken cancellationToken)
+    {
+        var input = new DeleteAmenityCommand
+        {
+            AmenityId = id
+        };
+
+        var result = await sender.Send(input, cancellationToken);
+
+        return result.Match<ActionResult>(
+            _ => NoContent(),
+            error => error.ToObjectResult());
     }
 }

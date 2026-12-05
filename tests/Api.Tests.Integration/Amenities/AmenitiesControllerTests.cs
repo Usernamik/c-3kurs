@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Api.Dtos;
 using Domain.Amenities;
+using Domain.Apartments;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Tests.Common;
@@ -116,6 +117,151 @@ public class AmenitiesControllerTests : BaseIntegrationTest, IAsyncLifetime
 
         // Act
         var response = await Client.GetAsync(route);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task ShouldListAmenities()
+    {
+        // Arrange
+        var route = AmenitiesRoute;
+
+        // Act
+        var response = await Client.GetAsync(route);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var responseDto = await response.Content.ReadFromJsonAsync<List<AmenityDto>>();
+        responseDto.Should().NotBeNull();
+        responseDto!.Should().ContainSingle(amenity =>
+            amenity.Id == _testAmenity.Id.Value && amenity.Name == _testAmenity.Name);
+    }
+
+    [Fact]
+    public async Task ShouldRenameAmenity()
+    {
+        // Arrange
+        var route = $"{AmenitiesRoute}/{_testAmenity.Id.Value}";
+        var request = new UpdateAmenityDto(Name: "Secure parking");
+
+        // Act
+        var response = await Client.PutAsJsonAsync(route, request);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var responseDto = await response.Content.ReadFromJsonAsync<AmenityDto>();
+        responseDto.Should().NotBeNull();
+        responseDto!.Name.Should().Be(request.Name);
+
+        var dbAmenity = await Context.Amenities
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == _testAmenity.Id);
+        dbAmenity.Should().NotBeNull();
+        dbAmenity!.Name.Should().Be(request.Name);
+    }
+
+    [Fact]
+    public async Task ShouldNotRenameAmenityBecauseNameAlreadyTaken()
+    {
+        // Arrange
+        var otherAmenity = AmenitiesTestData.FirstTestAmenity();
+        await Context.Amenities.AddAsync(otherAmenity);
+        await Context.SaveChangesAsync();
+
+        var route = $"{AmenitiesRoute}/{_testAmenity.Id.Value}";
+        var request = new UpdateAmenityDto(Name: otherAmenity.Name);
+
+        // Act
+        var response = await Client.PutAsJsonAsync(route, request);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        var dbAmenity = await Context.Amenities
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == _testAmenity.Id);
+        dbAmenity.Should().NotBeNull();
+        dbAmenity!.Name.Should().Be(_testAmenity.Name);
+    }
+
+    [Fact]
+    public async Task ShouldNotRenameAmenityBecauseNotFound()
+    {
+        // Arrange
+        var route = $"{AmenitiesRoute}/{Guid.NewGuid()}";
+        var request = new UpdateAmenityDto(Name: "Secure parking");
+
+        // Act
+        var response = await Client.PutAsJsonAsync(route, request);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task ShouldNotRenameAmenityBecauseNameIsEmpty()
+    {
+        // Arrange
+        var route = $"{AmenitiesRoute}/{_testAmenity.Id.Value}";
+        var request = new UpdateAmenityDto(Name: string.Empty);
+
+        // Act
+        var response = await Client.PutAsJsonAsync(route, request);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
+    }
+
+    [Fact]
+    public async Task ShouldDeleteAmenity()
+    {
+        // Arrange
+        var route = $"{AmenitiesRoute}/{_testAmenity.Id.Value}";
+
+        // Act
+        var response = await Client.DeleteAsync(route);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Context.Amenities.AnyAsync(x => x.Id == _testAmenity.Id)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ShouldNotDeleteAmenityBecauseItIsInUse()
+    {
+        // Arrange
+        var apartment = Apartment.New(
+            ApartmentId.New(),
+            "Apartment using the amenity",
+            "Listing created to block deletion of an assigned amenity.",
+            ApartmentAttributes.Empty(),
+            [_testAmenity.Id]);
+        await Context.Apartments.AddAsync(apartment);
+        await Context.SaveChangesAsync();
+
+        var route = $"{AmenitiesRoute}/{_testAmenity.Id.Value}";
+
+        // Act
+        var response = await Client.DeleteAsync(route);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await Context.Amenities.AnyAsync(x => x.Id == _testAmenity.Id)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ShouldNotDeleteAmenityBecauseNotFound()
+    {
+        // Arrange
+        var route = $"{AmenitiesRoute}/{Guid.NewGuid()}";
+
+        // Act
+        var response = await Client.DeleteAsync(route);
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);

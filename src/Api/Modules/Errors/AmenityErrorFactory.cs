@@ -12,6 +12,7 @@ public static class AmenityErrorFactory
             StatusCode = error switch
             {
                 AmenityAlreadyExistsException => StatusCodes.Status409Conflict,
+                AmenityInUseException => StatusCodes.Status409Conflict,
                 AmenityNotFoundException => StatusCodes.Status404NotFound,
                 AmenityUnhandledException => StatusCodes.Status500InternalServerError,
                 _ => throw new NotImplementedException("Amenity error handler is not implemented.")
