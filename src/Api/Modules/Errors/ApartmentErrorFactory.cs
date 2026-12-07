@@ -13,6 +13,7 @@ public static class ApartmentErrorFactory
             {
                 ApartmentAlreadyExistsException => StatusCodes.Status409Conflict,
                 ApartmentNotFoundException => StatusCodes.Status404NotFound,
+                ApartmentImageNotFoundException => StatusCodes.Status404NotFound,
                 ApartmentGroupsNotFoundException => StatusCodes.Status404NotFound,
                 ApartmentUnhandledException => StatusCodes.Status500InternalServerError,
                 _ => throw new NotImplementedException("Apartment error handler is not implemented.")

@@ -1,4 +1,5 @@
 using Application.Apartments.Exceptions;
+using Application.Common.Interfaces;
 using Application.Common.Interfaces.Repositories;
 using Domain.Apartments;
 using LanguageExt;
@@ -11,7 +12,9 @@ public record DeleteApartmentCommand : IRequest<Either<ApartmentException, Apart
     public required Guid ApartmentId { get; init; }
 }
 
-public class DeleteApartmentCommandHandler(IApartmentRepository apartmentRepository)
+public class DeleteApartmentCommandHandler(
+    IApartmentRepository apartmentRepository,
+    IFileStorage fileStorage)
     : IRequestHandler<DeleteApartmentCommand, Either<ApartmentException, Apartment>>
 {
     public async Task<Either<ApartmentException, Apartment>> Handle(
@@ -31,6 +34,14 @@ public class DeleteApartmentCommandHandler(IApartmentRepository apartmentReposit
     {
         try
         {
+            foreach (var image in apartment.Images)
+            {
+                var extension = Path.GetExtension(image.OriginalName).ToLowerInvariant();
+                var path = $"{apartment.Id.Value}/{image.Id.Value}{extension}";
+
+                await fileStorage.DeleteAsync(path, cancellationToken);
+            }
+
             await apartmentRepository.Delete(apartment, cancellationToken);
 
             return apartment;

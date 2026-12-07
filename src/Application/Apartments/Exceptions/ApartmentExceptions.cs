@@ -15,6 +15,9 @@ public class ApartmentAlreadyExistsException(ApartmentId apartmentId, string tit
 public class ApartmentNotFoundException(ApartmentId apartmentId)
     : ApartmentException(apartmentId, $"Apartment not found under id {apartmentId}");
 
+public class ApartmentImageNotFoundException(ApartmentImageId imageId)
+    : ApartmentException(ApartmentId.Empty(), $"Image not found under id {imageId}");
+
 public class ApartmentGroupsNotFoundException(ApartmentId apartmentId, IReadOnlyCollection<AmenityId> missingAmenityIds)
     : ApartmentException(
         apartmentId,

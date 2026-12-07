@@ -18,10 +18,22 @@ public class InMemoryFileStorage : IFileStorage
         using var buffer = new MemoryStream();
         await content.CopyToAsync(buffer, cancellationToken);
 
-        var path = $"{apartmentId}/{imageId}{extension}";
+        var path = GetPath(apartmentId, imageId, extension);
         Files.Add(new StoredFile(apartmentId, imageId, extension, buffer.ToArray(), path));
 
         return path;
+    }
+
+    public Task<Stream?> OpenReadAsync(
+        Guid apartmentId,
+        Guid imageId,
+        string extension,
+        CancellationToken cancellationToken)
+    {
+        var path = GetPath(apartmentId, imageId, extension);
+        var file = Files.FirstOrDefault(stored => stored.Path == path);
+
+        return Task.FromResult<Stream?>(file is null ? null : new MemoryStream(file.Content));
     }
 
     public Task DeleteAsync(string path, CancellationToken cancellationToken)
@@ -30,4 +42,7 @@ public class InMemoryFileStorage : IFileStorage
 
         return Task.CompletedTask;
     }
+
+    private static string GetPath(Guid apartmentId, Guid imageId, string extension) =>
+        $"{apartmentId}/{imageId}{extension}";
 }

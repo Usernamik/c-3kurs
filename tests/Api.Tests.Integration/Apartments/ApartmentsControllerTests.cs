@@ -61,7 +61,14 @@ public class ApartmentsControllerTests : BaseIntegrationTest, IAsyncLifetime
             Title: "New apartment near the river",
             Description: "A fresh listing with a river view and two bedrooms.",
             AmenityIds: [_secondAmenity.Id.Value],
-            Attributes: new ApartmentAttributesDto(Floor: 4, TotalFloors: 10, YearBuilt: 2021));
+            Attributes: new ApartmentAttributesDto(
+                Floor: 4,
+                TotalFloors: 10,
+                YearBuilt: 2021,
+                Address: "River 12",
+                Area: 72.5m,
+                Rooms: 2,
+                Price: 158000m));
 
         // Act
         var response = await Client.PostAsJsonAsync(ApartmentsRoute, request);
@@ -82,6 +89,10 @@ public class ApartmentsControllerTests : BaseIntegrationTest, IAsyncLifetime
         dbApartment.Attributes.Floor.Should().Be(4);
         dbApartment.Attributes.TotalFloors.Should().Be(10);
         dbApartment.Attributes.YearBuilt.Should().Be(2021);
+        dbApartment.Attributes.Address.Should().Be("River 12");
+        dbApartment.Attributes.Area.Should().Be(72.5m);
+        dbApartment.Attributes.Rooms.Should().Be(2);
+        dbApartment.Attributes.Price.Should().Be(158000m);
         dbApartment.Amenities.Should().ContainSingle(link => link.AmenityId == _secondAmenity.Id);
 
         Factory.EmailSendingService.SentApartments.Should().ContainSingle(
@@ -136,6 +147,25 @@ public class ApartmentsControllerTests : BaseIntegrationTest, IAsyncLifetime
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await Context.Apartments.CountAsync()).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ShouldNotCreateApartmentBecauseAttributesAreInvalid()
+    {
+        // Arrange
+        var request = new CreateApartmentDto(
+            Title: "Apartment with invalid attributes",
+            Description: "This listing has a negative area, which is not allowed.",
+            AmenityIds: [_firstAmenity.Id.Value],
+            Attributes: new ApartmentAttributesDto(Area: -5, Rooms: 0));
+
+        // Act
+        var response = await Client.PostAsJsonAsync(ApartmentsRoute, request);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
         (await Context.Apartments.CountAsync()).Should().Be(1);
     }
 
@@ -284,6 +314,7 @@ public class ApartmentsControllerTests : BaseIntegrationTest, IAsyncLifetime
     {
         // Arrange
         var route = $"{ApartmentsRoute}/{_testApartment.Id.Value}";
+        SeedImageFile();
 
         // Act
         var response = await Client.DeleteAsync(route);
@@ -296,6 +327,99 @@ public class ApartmentsControllerTests : BaseIntegrationTest, IAsyncLifetime
         dbApartment.Should().BeNull();
         (await Context.Set<ApartmentAmenity>().CountAsync()).Should().Be(0);
         (await Context.ApartmentImages.CountAsync()).Should().Be(0);
+        Factory.FileStorage.Files.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ShouldListApartmentImages()
+    {
+        // Arrange
+        var route = $"{ApartmentsRoute}/{_testApartment.Id.Value}/images";
+
+        // Act
+        var response = await Client.GetAsync(route);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var responseDto = await response.Content.ReadFromJsonAsync<List<ApartmentImageDto>>();
+        responseDto.Should().NotBeNull();
+        responseDto!.Should().ContainSingle(image =>
+            image.Id == _testImage.Id.Value && image.OriginalName == _testImage.OriginalName);
+    }
+
+    [Fact]
+    public async Task ShouldNotListApartmentImagesBecauseApartmentNotFound()
+    {
+        // Arrange
+        var route = $"{ApartmentsRoute}/{Guid.NewGuid()}/images";
+
+        // Act
+        var response = await Client.GetAsync(route);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task ShouldDownloadApartmentImage()
+    {
+        // Arrange
+        SeedImageFile();
+        var route = $"images/{_testImage.Id.Value}";
+
+        // Act
+        var response = await Client.GetAsync(route);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Content.Headers.ContentType!.MediaType.Should().Be("image/png");
+        (await response.Content.ReadAsByteArrayAsync()).Should().Equal(1, 2, 3, 4);
+    }
+
+    [Fact]
+    public async Task ShouldNotDownloadApartmentImageBecauseFileIsMissing()
+    {
+        // Arrange
+        var route = $"images/{_testImage.Id.Value}";
+
+        // Act
+        var response = await Client.GetAsync(route);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task ShouldDeleteApartmentImage()
+    {
+        // Arrange
+        SeedImageFile();
+        var route = $"images/{_testImage.Id.Value}";
+
+        // Act
+        var response = await Client.DeleteAsync(route);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var dbImage = await Context.ApartmentImages
+            .FirstOrDefaultAsync(x => x.Id == _testImage.Id);
+        dbImage.Should().BeNull();
+        Factory.FileStorage.Files.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ShouldNotDeleteApartmentImageBecauseNotFound()
+    {
+        // Arrange
+        var route = $"images/{Guid.NewGuid()}";
+
+        // Act
+        var response = await Client.DeleteAsync(route);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -311,6 +435,14 @@ public class ApartmentsControllerTests : BaseIntegrationTest, IAsyncLifetime
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await Context.Apartments.CountAsync()).Should().Be(1);
     }
+
+    private void SeedImageFile() =>
+        Factory.FileStorage.Files.Add(new StoredFile(
+            _testApartment.Id.Value,
+            _testImage.Id.Value,
+            ".png",
+            [1, 2, 3, 4],
+            $"{_testApartment.Id.Value}/{_testImage.Id.Value}.png"));
 
     public async Task InitializeAsync()
     {

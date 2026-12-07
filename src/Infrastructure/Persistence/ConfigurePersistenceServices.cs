@@ -44,6 +44,10 @@ public static class ConfigurePersistenceServices
         services.AddScoped<IAmenityRepository>(provider => provider.GetRequiredService<AmenityRepository>());
         services.AddScoped<AmenityQueries>();
         services.AddScoped<IAmenityQueries>(provider => provider.GetRequiredService<AmenityQueries>());
+        services.AddScoped<ApartmentImageRepository>();
+        services.AddScoped<IApartmentImageRepository>(provider => provider.GetRequiredService<ApartmentImageRepository>());
+        services.AddScoped<ApartmentImageQueries>();
+        services.AddScoped<IApartmentImageQueries>(provider => provider.GetRequiredService<ApartmentImageQueries>());
         services.AddScoped<IUnitOfWork, UnitOfWork>();
     }
 }

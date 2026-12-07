@@ -10,6 +10,7 @@ public class ApartmentRepository(ApplicationDbContext context) : IApartmentRepos
     public async Task<Option<Apartment>> GetById(ApartmentId id, CancellationToken cancellationToken)
     {
         var entity = await IncludeAmenities(context.Apartments)
+            .Include(x => x.Images)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
         return entity is not null ? entity : Option<Apartment>.None;

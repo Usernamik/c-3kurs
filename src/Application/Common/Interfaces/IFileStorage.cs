@@ -9,5 +9,11 @@ public interface IFileStorage
         Stream content,
         CancellationToken cancellationToken);
 
+    Task<Stream?> OpenReadAsync(
+        Guid apartmentId,
+        Guid imageId,
+        string extension,
+        CancellationToken cancellationToken);
+
     Task DeleteAsync(string path, CancellationToken cancellationToken);
 }

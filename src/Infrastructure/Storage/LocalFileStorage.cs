@@ -17,7 +17,7 @@ public class LocalFileStorage(IOptions<FileStorageSettings> settings) : IFileSto
         Stream content,
         CancellationToken cancellationToken)
     {
-        var relativePath = Path.Combine(apartmentId.ToString(), $"{imageId}{extension}");
+        var relativePath = GetRelativePath(apartmentId, imageId, extension);
         var fullPath = Path.Combine(_rootPath, relativePath);
 
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
@@ -26,6 +26,17 @@ public class LocalFileStorage(IOptions<FileStorageSettings> settings) : IFileSto
         await content.CopyToAsync(file, cancellationToken);
 
         return relativePath.Replace(Path.DirectorySeparatorChar, '/');
+    }
+
+    public Task<Stream?> OpenReadAsync(
+        Guid apartmentId,
+        Guid imageId,
+        string extension,
+        CancellationToken cancellationToken)
+    {
+        var fullPath = Path.Combine(_rootPath, GetRelativePath(apartmentId, imageId, extension));
+
+        return Task.FromResult<Stream?>(File.Exists(fullPath) ? File.OpenRead(fullPath) : null);
     }
 
     public Task DeleteAsync(string path, CancellationToken cancellationToken)
@@ -39,4 +50,7 @@ public class LocalFileStorage(IOptions<FileStorageSettings> settings) : IFileSto
 
         return Task.CompletedTask;
     }
+
+    private static string GetRelativePath(Guid apartmentId, Guid imageId, string extension) =>
+        Path.Combine(apartmentId.ToString(), $"{imageId}{extension}");
 }

@@ -12,7 +12,8 @@ namespace Api.Controllers;
 [ApiController]
 public class ApartmentsController(
     ISender sender,
-    IApartmentQueries apartmentQueries) : ControllerBase
+    IApartmentQueries apartmentQueries,
+    IApartmentImageQueries imageQueries) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<ApartmentDto>>> GetApartments(CancellationToken cancellationToken)
@@ -81,6 +82,30 @@ public class ApartmentsController(
         return result.Match<ActionResult<ApartmentDto>>(
             apartment => ApartmentDto.FromDomainModel(apartment),
             error => error.ToObjectResult());
+    }
+
+    [HttpGet("{id:guid}/images")]
+    public async Task<ActionResult<IReadOnlyList<ApartmentImageDto>>> GetApartmentImages(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        if (id == Guid.Empty)
+        {
+            ModelState.AddModelError(nameof(id), "Id must not be empty.");
+            return ValidationProblem(ModelState);
+        }
+
+        var apartmentId = new ApartmentId(id);
+        var apartment = await apartmentQueries.GetById(apartmentId, cancellationToken);
+
+        if (apartment.IsNone)
+        {
+            return NotFound();
+        }
+
+        var images = await imageQueries.GetByApartmentId(apartmentId, cancellationToken);
+
+        return images.Select(ApartmentImageDto.FromDomainModel).ToList();
     }
 
     [HttpPost("{id:guid}/images")]
